@@ -103,6 +103,16 @@ pub fn text_left(incognito: f32, lock: bool) -> f32 {
     }
 }
 
+fn first_badge_width(incognito: f32, lock: bool) -> f32 {
+    let kept = if lock { LOCK_LEFT } else { 0.0 };
+    kept + (LOCK_LEFT + LOCK_WIDTH - kept) * incognito.clamp(0.0, 1.0)
+}
+
+pub fn text_lead(incognito: f32, lock: bool) -> f32 {
+    let warning = if lock { LOCK_WIDTH } else { 0.0 };
+    first_badge_width(incognito, lock) + warning + text_left(incognito, lock)
+}
+
 pub fn collapsing_badges(
     mut badges: impl Iterator<Item = AnyElement>,
     incognito: f32,
@@ -111,8 +121,7 @@ pub fn collapsing_badges(
     if incognito <= 0.0 || incognito >= 1.0 {
         return badges.collect();
     }
-    let kept = if lock { LOCK_LEFT } else { 0.0 };
-    let width = kept + (LOCK_LEFT + LOCK_WIDTH - kept) * incognito;
+    let width = first_badge_width(incognito, lock);
     let first = badges.next().map(|badge| {
         div()
             .flex_none()

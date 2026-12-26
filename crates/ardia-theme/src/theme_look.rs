@@ -56,6 +56,7 @@ pub const CHROME_PARTS: [&str; 7] = [
 const PLACES: [&str; 2] = ["top", "bottom"];
 const SPACE_TINTS: [&str; 2] = ["soft", "full"];
 const LIBRARIES: [&str; 2] = ["off", "swipe"];
+const ADDRESS_TEXTS: [&str; 2] = ["left", "center"];
 const SCALE: (f32, f32) = (0.85, 1.3);
 const ROW_HEIGHTS: (f32, f32) = (24.0, 56.0);
 const ROW_GAPS: (f32, f32) = (0.0, 12.0);
@@ -86,6 +87,13 @@ impl LookMetrics {
     };
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AddressText {
+    #[default]
+    Left,
+    Center,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct ThemeLook {
     pub family: Option<String>,
@@ -97,6 +105,7 @@ pub struct ThemeLook {
     pub radii: BTreeMap<String, f32>,
     pub hidden: Vec<String>,
     pub address_field_bottom: bool,
+    pub address_text: AddressText,
     pub new_tab: Option<String>,
     pub full_space_tint: bool,
     pub sidebar_library: bool,
@@ -118,6 +127,7 @@ impl Default for ThemeLook {
                 .collect(),
             hidden: Vec::new(),
             address_field_bottom: false,
+            address_text: AddressText::Left,
             new_tab: None,
             full_space_tint: false,
             sidebar_library: false,
@@ -324,7 +334,14 @@ fn parse_layout(
     look: &mut ThemeLook,
     report: &mut dyn FnMut(String),
 ) {
-    let keys = ["hide", "addressField", "newTab", "spaceTint", "library"];
+    let keys = [
+        "hide",
+        "addressField",
+        "addressText",
+        "newTab",
+        "spaceTint",
+        "library",
+    ];
     let places = PLACES.join(", ");
     for (key, value) in block {
         let at = format!("{path}.{key}");
@@ -355,6 +372,11 @@ fn parse_layout(
                 }
                 Some(place) => look.new_tab = Some(place.to_owned()),
                 None => report(format!("{at} must be one of {places}")),
+            },
+            "addressText" => match value.as_str() {
+                Some("left") => look.address_text = AddressText::Left,
+                Some("center") => look.address_text = AddressText::Center,
+                _ => report(format!("{at} must be one of {}", ADDRESS_TEXTS.join(", "))),
             },
             "spaceTint" => match value.as_str().filter(|tint| SPACE_TINTS.contains(tint)) {
                 Some(tint) => look.full_space_tint = tint == "full",
@@ -576,6 +598,10 @@ pub fn address_field_bottom() -> bool {
     with_look(|look| look.is_some_and(|l| l.address_field_bottom))
 }
 
+pub fn centered_address() -> bool {
+    with_look(|look| look.is_some_and(|l| l.address_text == AddressText::Center))
+}
+
 pub fn full_space_tint() -> bool {
     with_look(|look| look.is_some_and(|l| l.full_space_tint))
 }
@@ -614,7 +640,7 @@ mod tests {
         let (look, problems) = parsed(json!({
             "type": {"family": "Avenir Next", "scale": 1.05, "sizes": {"small": 13, "huge": 9}, "weights": {"medium": "600", "bold": 650}},
             "metrics": {"rowHeight": 30, "rowGap": 20, "pinnedGap": 10, "pinnedToList": 60, "sidebarWidth": 240, "radius": {"row": 6, "panel": 40}},
-            "layout": {"hide": ["navButtons", "toolbar"], "addressField": "bottom", "newTab": "middle", "spaceTint": "loud", "library": true},
+            "layout": {"hide": ["navButtons", "toolbar"], "addressField": "bottom", "addressText": "right", "newTab": "middle", "spaceTint": "loud", "library": true},
             "icons": {"plus": "plus.circle", "Bad": "x", "ok": "Not Ok"}
         }));
         let look = look.expect("a look");
@@ -633,6 +659,7 @@ mod tests {
         assert_eq!(look.radii["row"], 6.0);
         assert_eq!(look.hidden, vec!["navButtons".to_owned()]);
         assert!(look.address_field_bottom);
+        assert_eq!(look.address_text, AddressText::Left);
         assert_eq!(look.new_tab, None);
         assert_eq!(
             look.icons.get("plus").map(String::as_str),
@@ -647,6 +674,7 @@ mod tests {
                 "t.json: metrics.pinnedToList must be a number from 0 to 48",
                 "t.json: metrics.radius.panel must be a number from 0 to 28",
                 "t.json: layout.hide has \"toolbar\", which isn't a part (pinned, newTab, addressField, navButtons, sidebarButton, downloads, profile)",
+                "t.json: layout.addressText must be one of left, center",
                 "t.json: layout.newTab must be one of top, bottom",
                 "t.json: layout.spaceTint must be one of soft, full",
                 "t.json: layout.library must be one of off, swipe",

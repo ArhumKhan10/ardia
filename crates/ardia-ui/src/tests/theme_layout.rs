@@ -3,7 +3,7 @@ use ardia_state::settings::SettingsPatch;
 use ardia_theme::layout::sidebar;
 use gpui::{Modifiers, ScrollPhase, TestAppContext};
 
-use super::support::{Browser, SteppedClock, row_selector, swipe_event};
+use super::support::{Browser, SteppedClock, row_selector, send_msg, swipe_event};
 
 fn look(doc: serde_json::Value) -> Option<ardia_theme::theme_look::ThemeLook> {
     let mut problems = Vec::new();
@@ -220,4 +220,35 @@ fn closing_a_window_forgets_its_library_list(cx: &mut TestAppContext) {
     assert!(kept());
     crate::primitives::virtual_list::forget_window(browser.window.as_str());
     assert!(!kept());
+}
+
+#[gpui::test]
+fn a_theme_centers_the_address_and_its_buttons_never_move_it(cx: &mut TestAppContext) {
+    let browser = Browser::open(cx);
+    browser.new_tab(cx, "https://example.test/a/long/path");
+    browser.redraw(cx);
+    let hover = |cx: &mut TestAppContext, hovered: bool| {
+        send_msg(&browser, cx, crate::msg::Msg::UrlHover(hovered));
+        browser.redraw(cx);
+    };
+    let off_center = |cx: &mut TestAppContext| {
+        let field = browser.drawn(cx, "url-field").center().x;
+        f32::from(browser.drawn(cx, "url-host").center().x - field)
+    };
+    assert!(off_center(cx) < -50.0, "the address starts on the left");
+
+    let _look = wear(serde_json::json!({"layout": {"addressText": "center"}}));
+    browser.redraw(cx);
+    let rest = browser.drawn(cx, "url-host");
+    assert!(off_center(cx).abs() <= 1.0, "{} off", off_center(cx));
+
+    hover(cx, true);
+    assert!(browser.bounds(cx, "url-site-controls").is_some());
+    assert_eq!(browser.drawn(cx, "url-host"), rest);
+    assert!(browser.bounds(cx, "url-trail-shown").is_none());
+    hover(cx, false);
+
+    browser.patch(cx, SettingsPatch::new().set("addressBarButtons", "always"));
+    browser.redraw(cx);
+    assert_eq!(browser.drawn(cx, "url-host"), rest);
 }

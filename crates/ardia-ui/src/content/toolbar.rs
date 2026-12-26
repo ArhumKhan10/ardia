@@ -28,6 +28,7 @@ use crate::window::layout::Rect;
 
 mod actions;
 mod band;
+mod centered;
 mod edge_motion;
 mod incognito;
 mod little_extensions;
@@ -542,24 +543,33 @@ pub fn url_trail(url: &str, title: &str, hovered: bool, show_full_url: bool) -> 
     }
 }
 
-fn field_text(c: &Chrome, ink: &ToolbarInk, tab: &Tab, hovered: bool) -> AnyElement {
+fn field_text(
+    c: &Chrome,
+    ink: &ToolbarInk,
+    tab: &Tab,
+    hovered: bool,
+    centered: bool,
+) -> AnyElement {
     let lead = page_host_label(&tab.url);
     let title = if is_web_url(&tab.url) {
         ""
     } else {
         tab.title.as_str()
     };
+    let hovered = hovered && !centered;
     let trail = url_trail(&tab.url, title, hovered, c.state.settings.show_full_url);
     div()
         .flex_1()
         .min_w_0()
         .flex()
         .items_center()
+        .when(centered, |this| this.justify_center())
         .overflow_hidden()
         .whitespace_nowrap()
         .text_size(px(crate::primitives::tokens::type_size::body()))
         .child(
             div()
+                .debug_selector(|| "url-host".into())
                 .flex_none()
                 .max_w_full()
                 .truncate()
@@ -786,6 +796,13 @@ fn address(
         overflow.buttons = Some(requested.hidden_by(shown, site_overflow));
         overflow.tools = developer && !tools;
     }
+    let lead = edge_motion::text_lead(incognito, shown.lock);
+    let trail = centered::trail(row, shown, tools, show_capture);
+    let widest_trail =
+        centered::trail(row, buttons_for(&inputs, true), developer, capture.any());
+    let centered = centered::centered_insets(width, lead, trail, widest_trail)
+        .filter(|_| !blank && ardia_theme::theme_look::centered_address());
+    let insets = centered.unwrap_or_default();
     let emit = c.emit.clone();
     let window = c.window.id.clone();
     let focus_first = |msg: Msg| -> Vec<Msg> { focus.clone().into_iter().chain([msg]).collect() };
@@ -827,6 +844,7 @@ fn address(
         div()
             .flex_1()
             .min_w_0()
+            .when(centered.is_some(), |this| this.flex().justify_center())
             .overflow_hidden()
             .whitespace_nowrap()
             .font_family(crate::look::mono_font())
@@ -837,7 +855,7 @@ fn address(
             )))
             .into_any_element()
     } else {
-        field_text(c, ink, tab, hovered)
+        field_text(c, ink, tab, hovered, centered.is_some())
     };
     let key = Some(tab.id.as_str());
     let custom = slot_needed(SlotId::ToolbarOmnibox, window.as_str(), key);
@@ -904,7 +922,10 @@ fn address(
                 .h_full()
                 .flex()
                 .items_center()
-                .pl(px(edge_motion::text_left(incognito, shown.lock)))
+                .pl(px(
+                    edge_motion::text_left(incognito, shown.lock) + insets.left
+                ))
+                .pr(px(insets.right))
                 .child(text),
         )
         .child(
