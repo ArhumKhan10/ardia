@@ -433,3 +433,42 @@ pub(super) fn shoot_the_sidebar_field_revealing_a_path() {
         );
     }
 }
+
+pub(super) fn shoot_the_centered_address() {
+    for (label, text) in [("before", "left"), ("after", "center")] {
+        let mut problems = Vec::new();
+        let look = ardia_theme::theme_look::parse_look(
+            "address.json",
+            serde_json::json!({"layout": {"addressText": text}})
+                .as_object()
+                .expect("an object"),
+            &mut problems,
+        );
+        assert!(problems.is_empty(), "{problems:?}");
+        ardia_theme::theme_look::set_active_look(look);
+        for compact in [false, true] {
+            let mut shot = Shot::open(|host, window| {
+                titled_tabs(host, window, 5);
+                host.dispatch(Action::UpdateSettings {
+                    patch: SettingsPatch::new().set("compactToolbar", compact),
+                    from_sync: false,
+                });
+            });
+            let name = format!(
+                "address-{label}-{}",
+                if compact { "compact" } else { "regular" }
+            );
+            shot.film_frame(&name, 0, 2000, 260);
+            let field = bounds_of(&mut shot, "url-field");
+            shot.pointer(field.center());
+            shot.film_frame(&name, 1, 2000, 260);
+            shot.pointer(Point::new(field.center().x, field.bottom() + gpui::px(200.)));
+            shot.act(Action::UpdateSettings {
+                patch: SettingsPatch::new().set("addressBarButtons", "always"),
+                from_sync: false,
+            });
+            shot.film_frame(&name, 2, 2000, 260);
+        }
+        ardia_theme::theme_look::set_active_look(None);
+    }
+}

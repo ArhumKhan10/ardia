@@ -1,21 +1,11 @@
-name: Check
+name: Shots
 on:
   push:
-    branches: [check-center-address]
+    branches: [shoot-center-address]
 permissions:
   contents: read
 jobs:
-  theme:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - run: cargo fmt --all -- --check || cargo fmt --all -- --check -l
-      - if: always()
-        run: cargo test --locked -p ardia-theme
-      - if: always()
-        run: node --test scripts/gpui-invariants.test.mjs
-  ui:
+  shots:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
@@ -25,14 +15,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
-      - run: scripts/ci/gpui-linux-dev-packages.sh "$HOME/.cache/gpui-apt"
-      - uses: actions/cache@v4
+      - run: scripts/ci/gpui-linux-dev-packages.sh --runtime "$HOME/.cache/gpui-apt"
+      - run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          ARDIA_SHOTS="$RUNNER_TEMP/shots" ARDIA_SHOT_ONLY=shoot_the_centered_address xvfb-run -a -s "-screen 0 1280x1024x24" cargo test --locked -p ardia-ui --test shots
+      - if: always()
+        uses: actions/upload-artifact@v4
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ui-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
-          restore-keys: ui-${{ hashFiles('Cargo.lock') }}-
-      - run: cargo test --locked -p ardia-ui --lib -- address toolbar theme_layout hover_flicker centered
-      - run: cargo test --locked -p ardia-ui --lib
+          name: shots
+          path: ${{ runner.temp }}/shots

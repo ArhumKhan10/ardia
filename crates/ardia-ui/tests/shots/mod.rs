@@ -515,6 +515,7 @@ pub fn main() {
         (
             "sidebar-theme-width-reset",
             sidebar::shoot_the_sidebar_edge_double_clicked_under_a_theme_width,
+            sidebar::shoot_the_centered_address,
         ),
         (
             "arc-scrolled-hidden-field",
