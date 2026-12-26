@@ -512,10 +512,10 @@ pub fn main() {
         ("handoff-card", handoff::shoot_the_handoff_card),
         ("handoff-pill", handoff::shoot_the_handoff_pill),
         ("agent-mark", handoff::shoot_the_agent_mark),
+        ("centered-address", sidebar::shoot_the_centered_address),
         (
             "sidebar-theme-width-reset",
             sidebar::shoot_the_sidebar_edge_double_clicked_under_a_theme_width,
-            sidebar::shoot_the_centered_address,
         ),
         (
             "arc-scrolled-hidden-field",

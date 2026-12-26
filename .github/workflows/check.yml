@@ -18,7 +18,7 @@ jobs:
       - run: scripts/ci/gpui-linux-dev-packages.sh --runtime "$HOME/.cache/gpui-apt"
       - run: |
           mkdir -p "$RUNNER_TEMP/shots"
-          ARDIA_SHOTS="$RUNNER_TEMP/shots" ARDIA_SHOT_ONLY=shoot_the_centered_address xvfb-run -a -s "-screen 0 1280x1024x24" cargo test --locked -p ardia-ui --test shots
+          ARDIA_SHOTS="$RUNNER_TEMP/shots" ARDIA_SHOT_ONLY=centered-address xvfb-run -a -s "-screen 0 1280x1024x24" cargo test --locked -p ardia-ui --test shots
       - if: always()
         uses: actions/upload-artifact@v4
         with:
